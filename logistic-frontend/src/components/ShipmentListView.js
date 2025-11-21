@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Package, MapPin, Clock, Trash2, Truck, Printer } from 'lucide-react'; // Tambah icon Printer
+import { Package, MapPin, Clock, Trash2, Truck, Printer, FileSpreadsheet, Download } from 'lucide-react'; // Tambah Icon
 
 const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete, onStatusChange, onCreate, statusFilter, onStatusFilterChange }) => {
   const [newShipment, setNewShipment] = useState({
@@ -20,11 +20,44 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
     setShowForm(false);
   };
 
-  // --- FUNGSI CETAK SURAT JALAN ---
+  // --- FUNGSI EXPORT KE CSV (EXCEL) ---
+  const handleExport = () => {
+    // 1. Tentukan Header Kolom
+    const headers = ["ID Pengiriman", "Pelanggan", "Tipe Kargo", "Asal", "Tujuan", "Armada", "Supir", "Status", "Estimasi Tiba"];
+
+    // 2. Format Data Baris
+    const rows = shipments.map(s => [
+      s.id,
+      s.customer?.name || '-',
+      s.type,
+      s.origin,
+      s.destination,
+      s.fleet ? s.fleet.plateNumber : 'Belum Ada',
+      s.fleet ? s.fleet.driverName : '-',
+      s.status,
+      s.eta
+    ]);
+
+    // 3. Gabungkan Header dan Rows menjadi string CSV
+    const csvContent = [
+      headers.join(","),
+      ...rows.map(r => r.join(","))
+    ].join("\n");
+
+    // 4. Buat Blob dan Trigger Download
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Laporan_Pengiriman_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // --- FUNGSI CETAK SURAT JALAN (YANG SUDAH ADA) ---
   const handlePrint = (shipment) => {
     const printWindow = window.open('', '', 'height=600,width=800');
-
-    // Template Surat Jalan (HTML + CSS Sederhana)
     const htmlContent = `
       <html>
         <head>
@@ -50,75 +83,37 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
             <div>Jl. Logistik Raya No. 88, Jakarta Selatan, Indonesia</div>
             <div>Telp: (021) 555-9999 | Email: support@logitech.id</div>
           </div>
-
           <div class="doc-title">SURAT JALAN (DELIVERY ORDER)</div>
-
           <table class="info-table">
             <tr>
-              <td class="label">No. Resi</td>
-              <td>: ${shipment.id}</td>
-              <td class="label">Tanggal Cetak</td>
-              <td>: ${new Date().toLocaleDateString('id-ID')}</td>
+              <td class="label">No. Resi</td><td>: ${shipment.id}</td>
+              <td class="label">Tanggal Cetak</td><td>: ${new Date().toLocaleDateString('id-ID')}</td>
             </tr>
             <tr>
-              <td class="label">Pelanggan</td>
-              <td>: ${shipment.customer?.name || '-'}</td>
-              <td class="label">Jenis Layanan</td>
-              <td>: Reguler</td>
+              <td class="label">Pelanggan</td><td>: ${shipment.customer?.name || '-'}</td>
+              <td class="label">Jenis Layanan</td><td>: Reguler</td>
             </tr>
           </table>
-
           <div class="content-box">
             <strong>Detail Pengangkutan:</strong>
             <table class="route-table">
-              <thead>
-                <tr>
-                  <th>Asal</th>
-                  <th>Tujuan</th>
-                  <th>Tipe Kargo</th>
-                  <th>Estimasi Tiba</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>${shipment.origin}</td>
-                  <td>${shipment.destination}</td>
-                  <td>${shipment.type}</td>
-                  <td>${shipment.eta}</td>
-                </tr>
-              </tbody>
+              <thead><tr><th>Asal</th><th>Tujuan</th><th>Tipe Kargo</th><th>Estimasi Tiba</th></tr></thead>
+              <tbody><tr><td>${shipment.origin}</td><td>${shipment.destination}</td><td>${shipment.type}</td><td>${shipment.eta}</td></tr></tbody>
             </table>
           </div>
-
           <div class="content-box">
             <strong>Info Armada:</strong><br/>
-            ${shipment.fleet
-              ? `Kendaraan: ${shipment.fleet.type} | Plat: ${shipment.fleet.plateNumber} | Driver: ${shipment.fleet.driverName}`
-              : 'Belum ada armada ditugaskan'}
+            ${shipment.fleet ? `Kendaraan: ${shipment.fleet.type} | Plat: ${shipment.fleet.plateNumber} | Driver: ${shipment.fleet.driverName}` : 'Belum ada armada ditugaskan'}
           </div>
-
-          <div class="footer" style="display: flex; justify-content: space-between;">
-            <div style="width: 30%;">
-              <div>Pengirim</div>
-              <div class="signature-box"></div>
-            </div>
-            <div style="width: 30%;">
-              <div>Pengemudi</div>
-              <div class="signature-box"></div>
-            </div>
-            <div style="width: 30%;">
-              <div>Penerima</div>
-              <div class="signature-box"></div>
-            </div>
+          <div class="footer">
+            <div style="width: 30%;"><div>Pengirim</div><div class="signature-box"></div></div>
+            <div style="width: 30%;"><div>Pengemudi</div><div class="signature-box"></div></div>
+            <div style="width: 30%;"><div>Penerima</div><div class="signature-box"></div></div>
           </div>
-
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
+          <script>window.onload = function() { window.print(); }</script>
         </body>
       </html>
     `;
-
     printWindow.document.write(htmlContent);
     printWindow.document.close();
   };
@@ -139,6 +134,16 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
          <h2 className="text-xl font-bold text-slate-900">Manajemen Pengiriman</h2>
 
          <div className="flex items-center gap-3">
+            {/* Tombol Export Excel */}
+            <button
+                onClick={handleExport}
+                className="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2 font-medium text-sm"
+                title="Unduh Laporan CSV"
+            >
+                <FileSpreadsheet size={16} />
+                Export Laporan
+            </button>
+
             <select
                 className="border p-2 rounded w-44 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none shadow-sm"
                 value={statusFilter}
@@ -167,7 +172,7 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                <div className="flex flex-col">
                  <label className="text-xs text-slate-500 mb-1">Pelanggan</label>
-                 <select required className="border p-2 rounded w-full bg-white" value={newShipment.customer} onChange={e => setNewShipment({...newShipment, customer: e.target.value})}>
+                 <select required className="border p-2 rounded w-full bg-white focus:ring-2 focus:ring-blue-500 outline-none" value={newShipment.customer} onChange={e => setNewShipment({...newShipment, customer: e.target.value})}>
                    <option value="">-- Pilih Pelanggan --</option>
                    {customers && customers.map((c) => (<option key={c.id} value={c.name}>{c.name}</option>))}
                  </select>
@@ -175,7 +180,7 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
 
                <div className="flex flex-col">
                  <label className="text-xs text-slate-500 mb-1">Tipe Kargo</label>
-                 <select className="border p-2 rounded w-full bg-white" value={newShipment.type} onChange={e => setNewShipment({...newShipment, type: e.target.value})}>
+                 <select className="border p-2 rounded w-full bg-white focus:ring-2 focus:ring-blue-500 outline-none" value={newShipment.type} onChange={e => setNewShipment({...newShipment, type: e.target.value})}>
                    <option value="General">Umum</option>
                    <option value="Electronics">Elektronik</option>
                    <option value="Perishable">Mudah Rusak</option>
@@ -187,7 +192,7 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
 
                <div className="flex flex-col">
                  <label className="text-xs text-slate-500 mb-1">Kota Asal</label>
-                 <select required className="border p-2 rounded w-full bg-white" value={newShipment.origin} onChange={e => setNewShipment({...newShipment, origin: e.target.value})}>
+                 <select required className="border p-2 rounded w-full bg-white focus:ring-2 focus:ring-blue-500 outline-none" value={newShipment.origin} onChange={e => setNewShipment({...newShipment, origin: e.target.value})}>
                    <option value="">-- Pilih Kota Asal --</option>
                    {locations && locations.map((loc) => (<option key={loc.id} value={loc.cityName}>{loc.cityName}</option>))}
                  </select>
@@ -195,7 +200,7 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
 
                <div className="flex flex-col">
                  <label className="text-xs text-slate-500 mb-1">Kota Tujuan</label>
-                 <select required className="border p-2 rounded w-full bg-white" value={newShipment.destination} onChange={e => setNewShipment({...newShipment, destination: e.target.value})}>
+                 <select required className="border p-2 rounded w-full bg-white focus:ring-2 focus:ring-blue-500 outline-none" value={newShipment.destination} onChange={e => setNewShipment({...newShipment, destination: e.target.value})}>
                    <option value="">-- Pilih Kota Tujuan --</option>
                    {locations && locations.map((loc) => (<option key={loc.id} value={loc.cityName}>{loc.cityName}</option>))}
                  </select>
@@ -203,7 +208,7 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
 
                <div className="flex flex-col">
                  <label className="text-xs text-slate-500 mb-1">Tugaskan Armada (Opsional)</label>
-                 <select className="border p-2 rounded w-full bg-white" value={newShipment.fleetId} onChange={e => setNewShipment({...newShipment, fleetId: e.target.value})}>
+                 <select className="border p-2 rounded w-full bg-white focus:ring-2 focus:ring-blue-500 outline-none" value={newShipment.fleetId} onChange={e => setNewShipment({...newShipment, fleetId: e.target.value})}>
                    <option value="">-- Belum Ditugaskan --</option>
                    {vehicles && vehicles.filter(v => v.status === 'Available' || v.status === 'On Route').map((v) => (
                         <option key={v.id} value={v.id}>{v.plateNumber} ({v.type}) - {v.driverName}</option>
@@ -213,10 +218,10 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
 
                <div className="flex flex-col">
                  <label className="text-xs text-slate-500 mb-1">Estimasi Tiba</label>
-                 <input required type="date" className="border p-2 rounded w-full" value={newShipment.eta} onChange={e => setNewShipment({...newShipment, eta: e.target.value})} />
+                 <input required type="date" className="border p-2 rounded w-full focus:ring-2 focus:ring-blue-500 outline-none" value={newShipment.eta} onChange={e => setNewShipment({...newShipment, eta: e.target.value})} />
                </div>
 
-               <button type="submit" className="bg-emerald-600 text-white p-2 rounded hover:bg-emerald-700 md:col-span-2 md:w-1/4 md:justify-self-end mt-4">Simpan Data</button>
+               <button type="submit" className="bg-emerald-600 text-white p-2 rounded hover:bg-emerald-700 md:col-span-2 md:w-1/4 md:justify-self-end mt-4 shadow-sm font-medium">Simpan Data</button>
             </form>
          </div>
        )}
@@ -272,7 +277,6 @@ const ShipmentListView = ({ shipments, customers, locations, vehicles, onDelete,
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
-                        {/* TOMBOL PRINT BARU */}
                         <button
                             onClick={() => handlePrint(shipment)}
                             className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
